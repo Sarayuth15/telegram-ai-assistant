@@ -13,10 +13,12 @@ Current features:
 - Web chat UI: full-screen, light/dark by system setting, weather replies shown as cards (src/lib/weather-reply.ts reads the text from weather.service.ts)
 - Next.js chat API (/api/chat) and weather API (/api/weather), both rate limited per IP (in-memory)
 
+- Website login with one account (AUTH_USERNAME, AUTH_PASSWORD, AUTH_SECRET): src/proxy.ts protects pages, rejectWithoutSession protects /api/chat and /api/weather
+
 Not yet implemented:
 - Persistent conversation history
 - Database
-- User authentication
+- User accounts (there is one shared website login)
 - Forecast for a specific date or weekday
 - Production monitoring
 - Shared (multi-instance) rate limiting

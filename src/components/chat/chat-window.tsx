@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChatInput } from "@/components/ui/chat-input";
 import { SunMark } from "@/components/ui/sun-mark";
+import { requestLogout } from "@/lib/auth-client";
 import { requestChatReply } from "@/lib/chat-client";
 import type { ChatMessage } from "@/types/chat";
 import { MessageBubble } from "./message-bubble";
@@ -70,6 +71,14 @@ export function ChatWindow() {
         setLoading(false);
     }
 
+    async function logOut() {
+        requestRef.current?.abort();
+        await requestLogout();
+        // proxy.ts now sends this page to the login. A reload also clears the
+        // conversation from memory, which client-side navigation would keep.
+        window.location.reload();
+    }
+
     return (
         <main className="horizon flex h-dvh flex-col">
             <header className="border-b border-line">
@@ -87,6 +96,26 @@ export function ChatWindow() {
                             New chat
                         </button>
                     )}
+                    <button
+                        type="button"
+                        onClick={logOut}
+                        aria-label="Log out"
+                        title="Log out"
+                        className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            className="size-5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />
+                        </svg>
+                    </button>
                 </div>
             </header>
 

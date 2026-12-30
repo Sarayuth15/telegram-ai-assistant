@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createRateLimiter, getClientKey } from "@/lib/rate-limit";
+import { rejectWithoutSession } from "@/lib/require-session";
 import {
     getAssistantReply,
     MAX_MESSAGE_LENGTH,
@@ -12,7 +13,10 @@ const requestSchema = z.object({
 
 const isAllowed = createRateLimiter(20, 60_000);
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+    const rejected = rejectWithoutSession(request);
+    if (rejected) return rejected;
+
     const clientKey = getClientKey(request);
 
     if (!isAllowed(clientKey)) {

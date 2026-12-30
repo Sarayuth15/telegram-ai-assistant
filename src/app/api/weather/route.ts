@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createRateLimiter, getClientKey } from "@/lib/rate-limit";
+import { rejectWithoutSession } from "@/lib/require-session";
 import { getWeather } from "@/services/weather/weather.service";
 
 const schema = z.object({
@@ -9,7 +10,10 @@ const schema = z.object({
 
 const isAllowed = createRateLimiter(30, 60_000);
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+    const rejected = rejectWithoutSession(request);
+    if (rejected) return rejected;
+
     if (!isAllowed(getClientKey(request))) {
         return NextResponse.json(
             { error: "Too many requests. Please slow down." },

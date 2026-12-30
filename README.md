@@ -21,6 +21,25 @@ npm run dev
 | `TELEGRAM_OWNER_CHAT_ID` | Numeric chat ID that receives the scheduled Monday greeting (send `/myid` to the bot) |
 | `CRON_SECRET` | Min. 16 chars. Authenticates Vercel Cron calls; cron endpoint returns 503 if unset |
 | `AI_API_KEY` | Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey); AI answers are off if unset |
+| `AUTH_USERNAME` | Username for the website login |
+| `AUTH_PASSWORD` | Password for the website login. In `.env` files write each `$` as `\$`; in Vercel type it normally |
+| `AUTH_SECRET` | Min. 32 random characters. Signs the login cookie |
+
+## Website login
+
+The web chat, `/api/chat` and `/api/weather` need a login. There is one account, set with
+`AUTH_USERNAME`, `AUTH_PASSWORD` and `AUTH_SECRET`. **If any of them is missing, nobody can log in**
+and the website stays locked. The Telegram bot and the scheduled greeting are not affected.
+
+Create a secret with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+- Sessions last 7 days. Changing the username, password or secret logs everyone out.
+- Login attempts are limited to 10 per 15 minutes per IP. The counter is in memory (see
+  [API](#api)), so use a long, unique password.
 
 ## Telegram webhook
 
@@ -34,8 +53,10 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 ## API
 
-- `POST /api/chat` `{ "message": string }` → `{ reply }`
-- `GET /api/weather?city=...` → `{ weather }`
+- `POST /api/auth/login` `{ "username": string, "password": string }` → sets the session cookie
+- `POST /api/auth/logout` → clears the session cookie
+- `POST /api/chat` `{ "message": string }` → `{ reply }` (login required)
+- `GET /api/weather?city=...` → `{ weather }` (login required)
 - `POST /api/telegram/webhook` (Telegram only)
 - `GET /api/cron/morning-greeting` (Vercel Cron only; requires `Authorization: Bearer <CRON_SECRET>`)
 

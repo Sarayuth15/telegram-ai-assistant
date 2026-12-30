@@ -11,6 +11,11 @@ const envSchema = z.object({
     // Vercel sends this as "Authorization: Bearer <CRON_SECRET>" to cron routes.
     CRON_SECRET: z.string().min(16).optional(),
     AI_API_KEY: z.string().optional(),
+    // The website login. All three are needed; without them nobody can log in.
+    AUTH_USERNAME: z.string().optional(),
+    AUTH_PASSWORD: z.string().optional(),
+    // Signs the session cookie.
+    AUTH_SECRET: z.string().min(32).optional(),
 });
 
 // Treat blank values (e.g. "KEY=" copied from .env.example) as unset.

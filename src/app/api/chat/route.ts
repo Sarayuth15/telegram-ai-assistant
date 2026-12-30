@@ -13,7 +13,9 @@ const requestSchema = z.object({
 const isAllowed = createRateLimiter(20, 60_000);
 
 export async function POST(request: Request) {
-    if (!isAllowed(getClientKey(request))) {
+    const clientKey = getClientKey(request);
+
+    if (!isAllowed(clientKey)) {
         return NextResponse.json(
             { error: "Too many requests. Please slow down." },
             { status: 429, headers: { "Retry-After": "60" } },
@@ -41,7 +43,10 @@ export async function POST(request: Request) {
     }
 
     try {
-        const reply = await getAssistantReply(parsed.data.message);
+        const reply = await getAssistantReply(
+            parsed.data.message,
+            `web:${clientKey}`,
+        );
 
         return NextResponse.json({ reply });
     } catch (error) {

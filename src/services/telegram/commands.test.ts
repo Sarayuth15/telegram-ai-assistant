@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/services/assistant.service", () => ({
-    getAssistantReply: vi.fn(async (text: string) => `assistant:${text}`),
+    getAssistantReply: vi.fn(
+        async (text: string, userKey: string) => `${userKey}:${text}`,
+    ),
 }));
 
 import { getTelegramReply, parseCommand } from "./commands";
@@ -19,22 +21,28 @@ describe("parseCommand", () => {
     });
 });
 
+const context = { chatId: 42 };
+
 describe("getTelegramReply", () => {
     it("answers built-in commands", async () => {
-        expect(await getTelegramReply("/start")).toContain("Welcome");
-        expect(await getTelegramReply("/help@MyBot")).toContain("/help");
+        expect(await getTelegramReply("/start", context)).toContain("Welcome");
+        expect(await getTelegramReply("/help@MyBot", context)).toContain(
+            "/help",
+        );
     });
 
     it("reports the chat ID for /myid", async () => {
-        expect(await getTelegramReply("/myid", { chatId: 42 })).toContain("42");
+        expect(await getTelegramReply("/myid", context)).toContain("42");
     });
 
     it("rejects unknown commands without calling the assistant", async () => {
-        expect(await getTelegramReply("/nope")).toContain("Unknown command");
+        expect(await getTelegramReply("/nope", context)).toContain(
+            "Unknown command",
+        );
     });
 
-    it("delegates other text to the assistant", async () => {
-        expect(await getTelegramReply("hi")).toBe("assistant:hi");
+    it("delegates other text to the assistant, keyed by chat", async () => {
+        expect(await getTelegramReply("hi", context)).toBe("telegram:42:hi");
     });
 });
 

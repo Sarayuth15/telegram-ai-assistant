@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ForecastDay } from "./weather-query";
 
 export class WeatherServiceError extends Error {
     constructor(message: string, options?: ErrorOptions) {
@@ -31,6 +32,21 @@ const forecastSchema = z.object({
         })
         .optional(),
 });
+
+const dailySchema = z.object({
+    daily: z.object({
+        time: z.array(z.string()),
+        weather_code: z.array(z.number().nullable()),
+        temperature_2m_max: z.array(z.number().nullable()),
+        temperature_2m_min: z.array(z.number().nullable()),
+        precipitation_probability_max: z.array(z.number().nullable()),
+    }),
+});
+
+const DAY_OFFSETS: Record<ForecastDay, number> = {
+    tomorrow: 1,
+    "day after tomorrow": 2,
+};
 
 // WMO weather interpretation codes used by Open-Meteo.
 const weatherDescriptions: Record<number, string> = {
@@ -100,9 +116,15 @@ async function fetchJson(
     throw new WeatherServiceError(failureMessage, { cause: lastError });
 }
 
-export async function getWeather(city: string): Promise<string> {
-    const name = city.trim();
+interface Location {
+    name: string;
+    country?: string;
+    latitude: number;
+    longitude: number;
+}
 
+/** Returns undefined when no city matches. */
+async function findLocation(name: string): Promise<Location | undefined> {
     if (!name || name.length > 100) {
         throw new WeatherServiceError("Please provide a valid city name.");
     }
@@ -123,15 +145,85 @@ export async function getWeather(city: string): Promise<string> {
         );
     }
 
-    const location = geo.data.results?.[0];
+    return geo.data.results?.[0];
+}
 
-    if (!location) {
-        return `I couldn't find the city "${name}". Please try another city.`;
+function cityNotFound(name: string): string {
+    return `I couldn't find the city "${name}". Please try another city.`;
+}
+
+function createForecastUrl(location: Location): URL {
+    const url = new URL("https://api.open-meteo.com/v1/forecast");
+    url.searchParams.set("latitude", String(location.latitude));
+    url.searchParams.set("longitude", String(location.longitude));
+    return url;
+}
+
+function formatPlace(location: Location): string {
+    return location.country
+        ? `${location.name}, ${location.country}`
+        : location.name;
+}
+
+export async function getForecast(
+    city: string,
+    day: ForecastDay,
+): Promise<string> {
+    const name = city.trim();
+    const location = await findLocation(name);
+
+    if (!location) return cityNotFound(name);
+
+    const index = DAY_OFFSETS[day];
+    const url = createForecastUrl(location);
+    url.searchParams.set(
+        "daily",
+        [
+            "weather_code",
+            "temperature_2m_max",
+            "temperature_2m_min",
+            "precipitation_probability_max",
+        ].join(","),
+    );
+    // Day 0 is "today" in the city's own time zone.
+    url.searchParams.set("timezone", "auto");
+    url.searchParams.set("forecast_days", String(index + 1));
+
+    const forecast = dailySchema.safeParse(
+        await fetchJson(url, "Could not retrieve the forecast."),
+    );
+
+    if (!forecast.success) {
+        throw new WeatherServiceError("Forecast data is unavailable.");
     }
 
-    const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
-    forecastUrl.searchParams.set("latitude", String(location.latitude));
-    forecastUrl.searchParams.set("longitude", String(location.longitude));
+    const { daily } = forecast.data;
+    const date = daily.time[index];
+    const code = daily.weather_code[index];
+    const max = daily.temperature_2m_max[index];
+    const min = daily.temperature_2m_min[index];
+    const rainChance = daily.precipitation_probability_max[index];
+
+    if (date === undefined || code == null || max == null || min == null) {
+        throw new WeatherServiceError("Forecast data is unavailable.");
+    }
+
+    return [
+        `📅 Forecast for ${formatPlace(location)}`,
+        `Day: ${day} (${date})`,
+        `Condition: ${weatherDescriptions[code] ?? "Unknown conditions"}`,
+        `Temperature: ${min}°C to ${max}°C`,
+        ...(rainChance == null ? [] : [`Chance of rain: ${rainChance}%`]),
+    ].join("\n");
+}
+
+export async function getWeather(city: string): Promise<string> {
+    const name = city.trim();
+    const location = await findLocation(name);
+
+    if (!location) return cityNotFound(name);
+
+    const forecastUrl = createForecastUrl(location);
     forecastUrl.searchParams.set(
         "current",
         [
@@ -156,7 +248,7 @@ export async function getWeather(city: string): Promise<string> {
         weatherDescriptions[current.weather_code] ?? "Unknown conditions";
 
     return [
-        `🌤️ Weather in ${location.name}${location.country ? `, ${location.country}` : ""}`,
+        `🌤️ Weather in ${formatPlace(location)}`,
         `Condition: ${description}`,
         `Temperature: ${current.temperature_2m}°C`,
         `Feels like: ${current.apparent_temperature}°C`,

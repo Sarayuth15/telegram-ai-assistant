@@ -1,15 +1,100 @@
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
+/* Sunrise palette: marigold on pale mist by day, on deep navy by night. */
+:root {
+  color-scheme: light dark;
+  --canvas: #eef2f8;
+  --surface: #ffffff;
+  --line: #d3dcea;
+  --ink: #14203a;
+  --muted: #53617d;
+  --sun: #ffb33f;
+  --sun-ink: #2b1a00;
+  --ember: #ee6a35;
+  --sky: #2673b8;
+  --danger: #b3261e;
+  --glow: 34%;
 }
 
-html,
-body {
-  min-height: 100%;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0c1424;
+    --surface: #152037;
+    --line: #2a3857;
+    --ink: #e9effa;
+    --muted: #9aa8c4;
+    --sun: #ffb84d;
+    --ember: #ff7a45;
+    --sky: #7cc4ff;
+    --danger: #ff9d92;
+    --glow: 20%;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-kantumruy), system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-sun: var(--sun);
+  --color-sun-ink: var(--sun-ink);
+  --color-ember: var(--ember);
+  --color-sky: var(--sky);
+  --color-danger: var(--danger);
+
+  --animate-enter: enter 280ms ease-out both;
+  --animate-sunrise: sunrise 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-bob: sunrise 900ms ease-in-out infinite alternate;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* Percentages are relative to the sun itself (see transform-box below). */
+  @keyframes sunrise {
+    from {
+      transform: translateY(45%);
+    }
+  }
+}
+
+.sun-disc {
+  transform-box: fill-box;
 }
 
 body {
-  margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+}
+
+/* Light on the horizon, behind the message box. */
+.horizon {
+  background-image: radial-gradient(
+    110% 46% at 50% 108%,
+    color-mix(in srgb, var(--sun) var(--glow), transparent),
+    transparent 100%
+  );
+}
+
+/* In the base layer so outline-none can turn it off for the message box,
+   which shows focus on its border instead. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

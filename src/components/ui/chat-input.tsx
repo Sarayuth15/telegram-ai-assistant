@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 interface Props {
     loading: boolean;
-    onSend: (message: string) => Promise<void>;
+    onSend: (message: string) => void;
 }
 
 export function ChatInput({ loading, onSend }: Props) {
     const [message, setMessage] = useState("");
+    const formRef = useRef<HTMLFormElement>(null);
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         const value = message.trim();
@@ -18,27 +19,59 @@ export function ChatInput({ loading, onSend }: Props) {
         if (!value || loading) return;
 
         setMessage("");
-        await onSend(value);
+        onSend(value);
+    }
+
+    function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+        // Enter sends; Shift+Enter adds a line. Ignore Enter while an input
+        // method is still composing a character.
+        if (
+            event.key !== "Enter" ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        formRef.current?.requestSubmit();
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex gap-2">
-            <input
+        <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            className="flex items-end gap-2 rounded-3xl border border-line bg-surface p-2 shadow-lg shadow-black/5 transition focus-within:border-sky focus-within:ring-1 focus-within:ring-sky"
+        >
+            <textarea
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Ask about the weather..."
+                onKeyDown={handleKeyDown}
+                placeholder="Ask me anything"
                 maxLength={4000}
-                disabled={loading}
+                rows={1}
                 aria-label="Your message"
-                className="min-w-0 flex-1 rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+                className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base leading-6 outline-none placeholder:text-muted"
             />
 
             <button
                 type="submit"
                 disabled={loading || !message.trim()}
-                className="rounded-xl bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Send message"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-sun text-sun-ink transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
             >
-                {loading ? "..." : "Send"}
+                <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className="size-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                >
+                    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+                </svg>
             </button>
         </form>
     );

@@ -1,8 +1,8 @@
 # Telegram AI Assistant
 
-A Next.js web chat and Telegram bot. Currently supports greetings and live weather
-(Open-Meteo). **No AI provider is connected yet**; general questions get an honest
-"not configured" reply.
+A Next.js web chat and Telegram bot. Supports greetings, live weather and forecasts
+(Open-Meteo), and AI answers (Google Gemini). Without `AI_API_KEY`, general questions
+get an honest "not configured" reply and everything else still works.
 
 ## Setup
 
@@ -20,7 +20,7 @@ npm run dev
 | `TELEGRAM_WEBHOOK_SECRET` | Shared secret checked on every webhook request; endpoint returns 503 if unset |
 | `TELEGRAM_OWNER_CHAT_ID` | Numeric chat ID that receives the scheduled Monday greeting (send `/myid` to the bot) |
 | `CRON_SECRET` | Min. 16 chars. Authenticates Vercel Cron calls; cron endpoint returns 503 if unset |
-| `AI_API_KEY` | Reserved for a future AI provider (unused; AI integration is postponed) |
+| `AI_API_KEY` | Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey); AI answers are off if unset |
 
 ## Telegram webhook
 
@@ -41,6 +41,7 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
 
 Chat and weather endpoints are limited per IP using an in-memory limiter, which is
 per instance; use a shared store for strict limits on multi-instance deployments.
+AI questions have an additional limit, see [AI provider](#ai-provider).
 
 ## Scheduled Monday greeting
 
@@ -85,8 +86,26 @@ bypass the Monday check).
 
 ## AI provider
 
-AI integration is **postponed**. The `AIProvider` interface (`src/services/ai/ai-provider.ts`)
-and `aiService` are in place; general questions get an honest "not configured" reply.
+General questions are answered by Google Gemini (`gemini-3.5-flash-lite`, set in
+`src/services/ai/gemini-provider.ts`) through the `AIProvider` interface.
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. Set `AI_API_KEY` in `.env.local`, and in Vercel → Settings → Environment Variables.
+3. Restart the dev server, or redeploy on Vercel.
+
+- **Limits:** 5 AI questions per minute and 30 per 24 hours, per Telegram chat or web client
+  IP (`src/services/ai/ai-limit.ts`). Weather and commands do not count. The counters are in
+  memory, so they reset when a server instance restarts and are not shared between instances.
+  Google's own quota for your project still applies; see
+  [your limits](https://aistudio.google.com/rate-limit).
+- **Privacy:** on the free tier, Google uses submitted content to improve its products. Users are
+  told in `/help` and on the web page not to send private information.
+- **No memory or live data:** each question is answered on its own, without earlier messages.
+
+## Weather
+
+Ask for a city, optionally with a day: `weather in Phnom Penh`, `weather in Phnom Penh tomorrow`,
+`weather in Phnom Penh the day after tomorrow`. Days follow the city's own time zone.
 
 ## Scripts
 
